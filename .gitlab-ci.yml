@@ -1,0 +1,37 @@
+image: "registry.gitlab.e.foundation/e/os/docker-android-apps-cicd:latest"
+
+stages:
+  - update-from-upstream
+  - build
+
+include:
+  - project: 'e/templates'
+    ref: master
+    file: '/gitlab-ci/.gitlab-ci-import-updates-from-upstream.yml'
+
+before_script:
+  - export GRADLE_USER_HOME=$(pwd)/.gradle
+  - chmod +x $(pwd)/android/gradlew
+  - apt update && apt install -y clang g++ build-essential libc6-dev
+
+cache:
+  key: ${CI_PROJECT_ID}
+  paths:
+    - .gradle/
+
+build:
+  stage: build
+  script:
+    - CC=clang CXX=clang++ cmake -B build -DWITH_COVERAGE=ON -DWITH_FUZZER=ON
+    - cmake --build build -j8
+    - cd android
+    - ./gradlew assembleRelease
+  artifacts:
+    paths:
+      - android/build/outputs/apk/
+
+upstream_main:
+  extends: .update-from-upstream
+  variables:
+    UPSTREAM_BRANCH: master
+    LOCAL_BRANCH: main
